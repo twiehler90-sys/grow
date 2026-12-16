@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1a10">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Grow</title>
+<style>
+html,body{margin:0;min-height:100%;background:#090f0b;color:#e3ede6;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.box{max-width:420px;margin:0 auto;padding:22vh 24px 24px;text-align:center}
+.box img{width:72px;height:72px;border-radius:18px}
+.box p{color:#8fa596}
+.box a,.box button{display:inline-block;margin-top:12px;padding:12px 18px;border-radius:12px;border:0;background:#5fd38a;color:#04150b;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+.spin{width:26px;height:26px;margin:18px auto 0;border:3px solid #213229;border-top-color:#5fd38a;border-radius:50%;animation:s 1s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<div class="box" id="box"><img src="icon-192.png" alt=""><p id="msg">Lädt …</p><div class="spin" id="spin"></div></div>
+<script>
+/* Lader für die Grow-App. Hier liegt nur der Rahmen; die App selbst und alle Daten
+   kommen nach Prüfung des Schlüssels aus deinem Google Drive (Apps Script). */
+(function () {
+  'use strict';
+  var API = 'https://script.google.com/macros/s/AKfycbxx1A_g5JjywADHEOCETX3rGymjMt3mmDn6OgT6S2PB-KAfbJ52TxBz9tLgk3H-imsgaw/exec';
+  var PAIR = 'https://script.google.com/macros/s/AKfycbwc3iI6GJ60BENXwYOjZLtscC9fDosFfWyk9fm9-G0J3ZOa71wOwGtfQ_qpdJwywE7xCQ/exec?pair=1';
+  var KK = 'grow-pwa-key', HK = 'grow-pwa-html';
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+  function $(i) { return document.getElementById(i); }
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+
+  // Schlüssel aus dem Verbinden-Link (#k=…) übernehmen und aus der Adresse entfernen
+  var m = /[#&]k=([A-Za-z0-9]{32,128})/.exec(location.hash);
+  if (m) { ls(KK, m[1]); history.replaceState(null, '', location.pathname + location.search); }
+  var KEY = ls(KK);
+
+  function msg(t, link, label) {
+    $('spin').style.display = 'none';
+    $('msg').textContent = t;
+    if (link) { var a = document.createElement('a'); a.href = link; a.textContent = label; $('box').appendChild(a); }
+  }
+  if (!KEY) { msg('Diese App ist noch nicht verbunden. Einmal mit deinem Google-Konto verbinden:', PAIR, 'Jetzt verbinden'); return; }
+
+  function post(body, ms) {
+    var ctl = window.AbortController ? new AbortController() : null, t = ctl && setTimeout(function () { ctl.abort(); }, ms || 90000);
+    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined, credentials: 'omit', redirect: 'follow' })
+      .then(function (r) { if (t) clearTimeout(t); return r.json(); });
+  }
+
+  // Ersatz für google.script.run: dieselben Aufrufe gehen per Schlüssel an das Apps Script
+  var SHIM = '(' + function (API, KEY) {
+    function call(fn, a, ok, fail) {
+      fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k: KEY, fn: fn, a: a }), credentials: 'omit', redirect: 'follow' })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (j && j.ok) { if (ok) ok(j.r); return; }
+          if (j && j.auth === false) { try { localStorage.removeItem('grow-pwa-key'); } catch (e) {} }
+          if (fail) fail(new Error((j && j.e) || 'Fehler'));
+        })
+        .catch(function (e) { if (fail) fail(new Error('Keine Verbindung: ' + (e && e.message || e))); });
+    }
+    function mk(ok, fail) {
+      return new Proxy({}, { get: function (_, p) {
+        if (p === 'withSuccessHandler') return function (h) { return mk(h, fail); };
+        if (p === 'withFailureHandler') return function (h) { return mk(ok, h); };
+        if (p === 'withUserObject') return function () { return mk(ok, fail); };
+        if (typeof p !== 'string' || p === 'then') return undefined;
+        return function () { call(p, [].slice.call(arguments), ok, fail); };
+      } });
+    }
+    window.google = { script: { run: mk(null, null), host: { close: function () {}, setHeight: function () {}, setWidth: function () {} } } };
+    window.GRpwa = true;
+  } + ')(' + JSON.stringify(API) + ',' + JSON.stringify(KEY) + ');';
+
+  function boot(html) {
+    var head = '<script>' + SHIM + '<\/script><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">';
+    html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, function (h) { return h + head; }) : head + html;
+    html = html.replace(/<meta name="theme-color" content="[^"]*">/i, '<meta name="theme-color" content="#0b1a10">');
+    document.open(); document.write(html); document.close();
+  }
+
+  post({ k: KEY, fn: 'app' }, 15000).then(function (j) {
+    if (j && j.ok && typeof j.r === 'string') { ls(HK, j.r); boot(j.r); return; }
+    if (j && j.auth === false) { ls(KK, null); msg('Der Schlüssel passt nicht mehr. Bitte neu verbinden:', PAIR, 'Neu verbinden'); return; }
+    throw new Error((j && j.e) || 'Fehler');
+  }).catch(function (e) {
+    var h = ls(HK);
+    if (h) { boot(h); return; }
+    msg('Keine Verbindung zu Google. Prüfe das Internet und lade neu.', location.pathname, 'Neu laden');
+  });
+})();
+</script>
+</body>
+</html>
