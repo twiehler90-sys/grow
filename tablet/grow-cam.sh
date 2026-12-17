@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Grow-Tablet: Standbild (snap), Wochen-Zeitraffer (vid), Selbst-Update (update), Diagnose (test)
+# Grow-Tablet: Standbild (snap), Foto auf Knopfdruck (poll), Wochen-Zeitraffer (vid), Selbst-Update (update), Diagnose (test)
 . "$HOME/grow/.env"
 D="$HOME/grow/img"; T="$HOME/grow/tmp"; mkdir -p "$D" "$T"
 post() { curl -sSL --max-time 120 -H 'Content-Type: text/plain;charset=utf-8' --data-binary @"$1" "$API"; }
@@ -16,8 +16,22 @@ grab() {
 host() { h=${RTSP#*@}; h=${h%%:*}; }
 port_open() { timeout 6 bash -c "exec 3<>/dev/tcp/$h/554" 2>/dev/null; }
 hide() { sed 's#rtsp://[^ ]*#rtsp://...#g' | grep -v '^ *$'; }
+# Nur ein Foto gleichzeitig (Zeitplan und Knopfdruck). Sperre älter als 4 Min = hängengeblieben.
+lock() {
+  if ! mkdir "$T/lock" 2>/dev/null; then
+    [ -n "$(find "$T/lock" -maxdepth 0 -mmin +4 2>/dev/null)" ] && rmdir "$T/lock" 2>/dev/null && mkdir "$T/lock" 2>/dev/null || return 1
+  fi
+  trap 'rmdir "$T/lock" 2>/dev/null' EXIT
+}
+# Zeitplan um die minütliche Nachfrage (Foto auf Knopfdruck) ergänzen, falls sie noch fehlt
+cronfix() {
+  crontab -l 2>/dev/null | grep -q 'grow-cam.sh poll' && return 0
+  { crontab -l 2>/dev/null; echo "* * * * * $HOME/grow/grow-cam.sh poll >> $HOME/grow/log.txt 2>&1"; } | crontab - && echo "$(date) Foto auf Knopfdruck eingeschaltet"
+}
 
 snap() {
+  cronfix
+  lock || { echo "$(date) Foto läuft schon"; return 0; }
   f="$D/$(date +%Y%m%d-%H%M).jpg"
   host; ok=; : > "$T/err"
   for v in "stream1 tcp" "stream2 tcp" "stream1 udp" "stream2 udp"; do
@@ -43,6 +57,14 @@ snap() {
   r=$(post "$T/body"); rm -f "$T/body" "$T/b64"
   if printf '%s' "$r" | jq -e '.ok' >/dev/null 2>&1; then echo "$(date) ok y=$y s=$s"; else echo "$(date) Upload-Fehler: $(printf '%s' "$r" | head -c 200)"; return 1; fi
   find "$D" -type f -mtime +8 -delete 2>/dev/null
+}
+
+# Jede Minute: Hat jemand in der App auf „Neu laden“ getippt? Dann sofort ein Foto.
+poll() {
+  jq -n --arg k "$KEY" '{k:$k,fn:"camPoll",a:[]}' > "$T/pbody"
+  r=$(post "$T/pbody" 2>/dev/null); rm -f "$T/pbody"
+  [ "$(printf '%s' "$r" | jq -r '.r // empty' 2>/dev/null)" = 1 ] || return 0
+  echo "$(date) Foto angefordert"; snap
 }
 
 vid() {
@@ -81,7 +103,7 @@ test() {
 }
 
 update() {
-  curl -fsSL "https://twiehler90-sys.github.io/grow/tablet/grow-cam.sh?v=$(date +%s)" -o "$T/new.sh" && bash -n "$T/new.sh" && mv "$T/new.sh" "$HOME/grow/grow-cam.sh" && chmod 700 "$HOME/grow/grow-cam.sh"
+  curl -fsSL "https://twiehler90-sys.github.io/grow/tablet/grow-cam.sh?v=$(date +%s)" -o "$T/new.sh" && bash -n "$T/new.sh" && mv "$T/new.sh" "$HOME/grow/grow-cam.sh" && chmod 700 "$HOME/grow/grow-cam.sh" && "$HOME/grow/grow-cam.sh" cronfix
   [ "$(wc -l < "$HOME/grow/log.txt" 2>/dev/null || echo 0)" -gt 3000 ] && tail -n 1000 "$HOME/grow/log.txt" > "$T/l" && mv "$T/l" "$HOME/grow/log.txt"
   return 0
 }
@@ -89,8 +111,9 @@ update() {
 status() {
   if pgrep -x crond >/dev/null; then echo "Automatik: läuft"; else echo "Automatik: AUS. Setup neu starten (Enter drücken, um die alten Daten zu nehmen)."; fi
   if crontab -l 2>/dev/null | grep -q 'grow-cam.sh snap'; then echo "Zeitplan: alle 15 Minuten"; else echo "Zeitplan: FEHLT. Setup neu starten."; fi
+  if crontab -l 2>/dev/null | grep -q 'grow-cam.sh poll'; then echo "Foto auf Knopfdruck: an"; else echo "Foto auf Knopfdruck: aus (kommt mit dem nächsten Bild von selbst)"; fi
   echo "Letzte Einträge:"
   tail -5 "$HOME/grow/log.txt" 2>/dev/null || echo "(noch keine)"
 }
 
-case "$1" in snap) snap ;; vid) vid ;; update) update ;; test) test ;; status) status ;; *) echo "Aufruf: grow-cam.sh snap|vid|update|test|status" ;; esac
+case "$1" in snap) snap ;; poll) poll ;; vid) vid ;; update) update ;; test) test ;; status) status ;; cronfix) cronfix ;; *) echo "Aufruf: grow-cam.sh snap|poll|vid|update|test|status" ;; esac

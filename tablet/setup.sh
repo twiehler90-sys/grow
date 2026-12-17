@@ -71,6 +71,7 @@ P=/data/data/com.termux/files/usr
   echo "SHELL=$P/bin/bash"
   echo "PATH=$P/bin"
   echo "*/15 * * * * $HOME/grow/grow-cam.sh snap >> $HOME/grow/log.txt 2>&1"
+  echo "* * * * * $HOME/grow/grow-cam.sh poll >> $HOME/grow/log.txt 2>&1"
   echo "30 12 * * 0 $HOME/grow/grow-cam.sh vid >> $HOME/grow/log.txt 2>&1"
   echo "5 4 * * * $HOME/grow/grow-cam.sh update >> $HOME/grow/log.txt 2>&1" ) | crontab -
 # Nach Neustart des Tablets: Wach-Sperre, Dienste und crond wieder starten (braucht die App Termux:Boot)
@@ -96,6 +97,7 @@ if pgrep -x crond >/dev/null; then echo "Automatik läuft."; else echo "Automati
 echo
 if [ -n "$CAM" ]; then
   echo "Fertig. Alle 15 Minuten kommt ein Bild, sonntags um 12:30 ein Zeitraffer."
+  echo "„Neu laden“ in der App macht sofort ein neues Foto (nach etwa 1 Minute da)."
 else
   echo "Eingerichtet. Die Automatik versucht es alle 15 Minuten von selbst:"
   echo "sobald die Kamera ein Bild liefert, kommen die Bilder in der App an – ohne neues Setup."
