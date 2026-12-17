@@ -8,8 +8,12 @@ BASE='https://twiehler90-sys.github.io/grow/tablet'
 echo
 echo "=== Grow-Tablet einrichten ==="
 echo "1/5 Programme installieren (dauert ein paar Minuten) …"
+export DEBIAN_FRONTEND=noninteractive
+O='-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold'
+dpkg --configure -a >/dev/null 2>&1 || true
 yes | pkg update >/dev/null 2>&1 || true
-pkg install -y ffmpeg curl jq cronie termux-services >/dev/null
+apt-get -y $O full-upgrade >"$HOME/grow-setup.log" 2>&1 || { echo "Update hat nicht geklappt. Bitte den Befehl noch einmal starten."; tail -5 "$HOME/grow-setup.log"; exit 1; }
+apt-get -y $O install ffmpeg curl jq cronie termux-services >>"$HOME/grow-setup.log" 2>&1 || { echo "Installation hat nicht geklappt. Bitte den Befehl noch einmal starten."; tail -5 "$HOME/grow-setup.log"; exit 1; }
 mkdir -p "$HOME/grow/img" "$HOME/.termux/boot"
 echo
 echo "2/5 Kamera"
