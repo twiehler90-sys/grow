@@ -6,12 +6,15 @@ post() { curl -sSL --max-time 120 -H 'Content-Type: text/plain;charset=utf-8' --
 
 snap() {
   f="$D/$(date +%Y%m%d-%H%M).jpg"
-  if ! timeout 40 ffmpeg -loglevel error -rtsp_transport tcp -i "$RTSP" -frames:v 1 -vf scale=1280:-2 -q:v 5 -y "$f" 2>"$T/err"; then
-    h=${RTSP#*@}; h=${h%%:*}
+  h=${RTSP#*@}; h=${h%%:*}; ok=
+  for v in "stream1 tcp" "stream2 tcp" "stream1 udp" "stream2 udp"; do
+    set -- $v
+    timeout 30 ffmpeg -loglevel error -rtsp_transport "$2" -i "${RTSP%/*}/$1" -frames:v 1 -vf scale=1280:-2 -q:v 5 -y "$f" 2>"$T/err" && [ -s "$f" ] && { ok=1; break; }
+  done
+  if [ -z "$ok" ]; then
     if grep -qi '401\|unauthor' "$T/err"; then why="Benutzer oder Passwort vom Kamerakonto falsch"
     elif ! timeout 6 bash -c "exec 3<>/dev/tcp/$h/554" 2>/dev/null; then why="Kamera-Port 554 zu: in der Tapo-App 'Kompatibilität mit Drittanbietern' einschalten bzw. IP $h prüfen"
-    elif grep -qi '404\|not found' "$T/err"; then why="Stream nicht gefunden"
-    else why="keine Antwort ($(sed 's#rtsp://[^ ]*#rtsp://…#g' "$T/err" | tail -1 | head -c 120))"; fi
+    else why="Kamera antwortet, schickt aber kein Bild. Bitte: bash ~/grow/grow-cam.sh test"; fi
     rm -f "$T/err" "$f"; echo "$(date) Kamera nicht erreichbar: $why"; return 1
   fi
   rm -f "$T/err"
@@ -47,10 +50,24 @@ vid() {
   printf '%s' "$r" | jq -e '.ok' >/dev/null 2>&1 && echo "$(date) Zeitraffer hochgeladen ($n Bilder)" || echo "$(date) Zeitraffer-Fehler: $(printf '%s' "$r" | head -c 200)"
 }
 
+test() {
+  h=${RTSP#*@}; h=${h%%:*}
+  echo "Kamera $h"
+  timeout 6 bash -c "exec 3<>/dev/tcp/$h/554" 2>/dev/null && echo "Port 554: offen" || echo "Port 554: ZU"
+  for v in "stream1 tcp" "stream2 tcp" "stream1 udp"; do
+    set -- $v; rm -f "$T/t.jpg"
+    echo "--- $1 $2"
+    timeout 25 ffmpeg -hide_banner -loglevel verbose -rtsp_transport "$2" -i "${RTSP%/*}/$1" -frames:v 1 -y "$T/t.jpg" 2>&1 | sed 's#rtsp://[^ ]*#rtsp://...#g' | grep -v '^ *$' | tail -3
+    [ "${PIPESTATUS[0]}" = 124 ] && echo "(nach 25 s abgebrochen)"
+    [ -s "$T/t.jpg" ] && echo "BILD OK"
+  done
+  rm -f "$T/t.jpg"
+}
+
 update() {
-  curl -fsSL "https://twiehler90-sys.github.io/grow/tablet/grow-cam.sh" -o "$T/new.sh" && bash -n "$T/new.sh" && mv "$T/new.sh" "$HOME/grow/grow-cam.sh" && chmod 700 "$HOME/grow/grow-cam.sh"
+  curl -fsSL "https://twiehler90-sys.github.io/grow/tablet/grow-cam.sh?v=$(date +%s)" -o "$T/new.sh" && bash -n "$T/new.sh" && mv "$T/new.sh" "$HOME/grow/grow-cam.sh" && chmod 700 "$HOME/grow/grow-cam.sh"
   [ "$(wc -l < "$HOME/grow/log.txt" 2>/dev/null || echo 0)" -gt 3000 ] && tail -n 1000 "$HOME/grow/log.txt" > "$T/l" && mv "$T/l" "$HOME/grow/log.txt"
   return 0
 }
 
-case "$1" in snap) snap ;; vid) vid ;; update) update ;; *) echo "Aufruf: grow-cam.sh snap|vid|update" ;; esac
+case "$1" in snap) snap ;; vid) vid ;; update) update ;; test) test ;; *) echo "Aufruf: grow-cam.sh snap|vid|update|test" ;; esac
