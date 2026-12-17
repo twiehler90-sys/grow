@@ -1,24 +1,40 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Grow-Tablet: Standbild (snap), Wochen-Zeitraffer (vid), Selbst-Update (update)
+# Grow-Tablet: Standbild (snap), Wochen-Zeitraffer (vid), Selbst-Update (update), Diagnose (test)
 . "$HOME/grow/.env"
 D="$HOME/grow/img"; T="$HOME/grow/tmp"; mkdir -p "$D" "$T"
 post() { curl -sSL --max-time 120 -H 'Content-Type: text/plain;charset=utf-8' --data-binary @"$1" "$API"; }
 
+# Ein Bild holen: grab <stream1|stream2> <tcp|udp> <datei> [loglevel]
+# -timeout: ffmpeg gibt nach 10 s Stille selbst auf, statt endlos zu warten.
+# timeout -s INT: ffmpeg wird sanft beendet und meldet sich bei der Kamera ab,
+# damit keine halb offenen Verbindungen die wenigen Stream-Plätze der Kamera belegen.
+grab() {
+  timeout -s INT -k 5 30 ffmpeg -hide_banner -nostdin -loglevel "${4:-warning}" \
+    -rtsp_transport "$2" -timeout 10000000 -allowed_media_types video \
+    -i "${RTSP%/*}/$1" -frames:v 1 -vf scale=1280:-2 -q:v 5 -y "$3"
+}
+host() { h=${RTSP#*@}; h=${h%%:*}; }
+port_open() { timeout 6 bash -c "exec 3<>/dev/tcp/$h/554" 2>/dev/null; }
+hide() { sed 's#rtsp://[^ ]*#rtsp://...#g' | grep -v '^ *$'; }
+
 snap() {
   f="$D/$(date +%Y%m%d-%H%M).jpg"
-  h=${RTSP#*@}; h=${h%%:*}; ok=
+  host; ok=; : > "$T/err"
   for v in "stream1 tcp" "stream2 tcp" "stream1 udp" "stream2 udp"; do
     set -- $v
-    timeout 30 ffmpeg -loglevel error -rtsp_transport "$2" -i "${RTSP%/*}/$1" -frames:v 1 -vf scale=1280:-2 -q:v 5 -y "$f" 2>"$T/err" && [ -s "$f" ] && { ok=1; break; }
+    grab "$1" "$2" "$f" 2>>"$T/err" && [ -s "$f" ] && { ok=1; break; }
+    sleep 3
   done
   if [ -z "$ok" ]; then
-    if grep -qi '401\|unauthor' "$T/err"; then why="Benutzer oder Passwort vom Kamerakonto falsch"
-    elif ! timeout 6 bash -c "exec 3<>/dev/tcp/$h/554" 2>/dev/null; then why="Kamera-Port 554 zu: in der Tapo-App 'Kompatibilität mit Drittanbietern' einschalten bzw. IP $h prüfen"
-    else why="Kamera antwortet, schickt aber kein Bild. Bitte: bash ~/grow/grow-cam.sh test"; fi
+    e=$(hide < "$T/err" | tail -1)
+    if grep -qi '401\|unauthor' "$T/err"; then why="Benutzer oder Passwort vom Kamerakonto falsch (Tapo-App > Kamera > Einstellungen > Erweiterte Einstellungen > Kamerakonto)"
+    elif grep -qi '453\|bandwidth\|503' "$T/err"; then why="Kamera ist besetzt: Live-Ansicht in der Tapo-App schließen"
+    elif ! port_open; then why="Kamera-Port 554 zu: IP $h prüfen bzw. in der Tapo-App 'Kompatibilität mit Drittanbietern' einschalten"
+    else why="Kamera antwortet, schickt aber kein Bild. Tapo-App ganz schließen, 'Kompatibilität mit Drittanbietern' einschalten (Tapo-App > Ich > Tapo Lab), Kamera einmal neu starten. (${e:-keine Meldung})"; fi
     rm -f "$T/err" "$f"; echo "$(date) Kamera nicht erreichbar: $why"; return 1
   fi
   rm -f "$T/err"
-  st=$(ffmpeg -loglevel error -i "$f" -vf signalstats,metadata=print:file=- -f null - 2>/dev/null)
+  st=$(ffmpeg -nostdin -loglevel error -i "$f" -vf signalstats,metadata=print:file=- -f null - 2>/dev/null)
   y=$(printf '%s\n' "$st" | sed -n 's/.*signalstats.YAVG=\([0-9.]*\).*/\1/p' | head -1); y=${y:-null}
   s=$(printf '%s\n' "$st" | sed -n 's/.*signalstats.SATAVG=\([0-9.]*\).*/\1/p' | head -1); s=${s:-null}
   echo "$y $s" > "$f.txt"
@@ -42,7 +58,7 @@ vid() {
   n=$(grep -c '^file' "$T/list" || true)
   [ "${n:-0}" -ge 10 ] || { echo "$(date) Zu wenig Bilder für Zeitraffer ($n)"; return 0; }
   out="$T/zeitraffer.mp4"
-  ffmpeg -loglevel error -f concat -safe 0 -i "$T/list" -vf "scale=1280:-2,format=yuv420p" -r 25 -c:v libx264 -preset veryfast -crf 28 -y "$out" || return 1
+  ffmpeg -nostdin -loglevel error -f concat -safe 0 -i "$T/list" -vf "scale=1280:-2,format=yuv420p" -r 25 -c:v libx264 -preset veryfast -crf 28 -y "$out" || return 1
   base64 -w0 "$out" > "$T/b64"
   name="Zeitraffer bis $(date +%Y-%m-%d)"
   jq -n --arg k "$KEY" --rawfile b "$T/b64" --arg n "$name" '{k:$k,fn:"camVid",a:[({b64:$b,name:$n}|tojson)]}' > "$T/body"
@@ -51,14 +67,14 @@ vid() {
 }
 
 test() {
-  h=${RTSP#*@}; h=${h%%:*}
+  host
   echo "Kamera $h"
-  timeout 6 bash -c "exec 3<>/dev/tcp/$h/554" 2>/dev/null && echo "Port 554: offen" || echo "Port 554: ZU"
-  for v in "stream1 tcp" "stream2 tcp" "stream1 udp"; do
+  port_open && echo "Port 554: offen" || echo "Port 554: ZU"
+  for v in "stream1 tcp" "stream2 tcp" "stream1 udp" "stream2 udp"; do
     set -- $v; rm -f "$T/t.jpg"
     echo "--- $1 $2"
-    timeout 25 ffmpeg -hide_banner -loglevel verbose -rtsp_transport "$2" -i "${RTSP%/*}/$1" -frames:v 1 -y "$T/t.jpg" 2>&1 | sed 's#rtsp://[^ ]*#rtsp://...#g' | grep -v '^ *$' | tail -3
-    [ "${PIPESTATUS[0]}" = 124 ] && echo "(nach 25 s abgebrochen)"
+    grab "$1" "$2" "$T/t.jpg" verbose 2>&1 | hide | tail -4
+    [ "${PIPESTATUS[0]}" = 124 ] && echo "(nach 30 s abgebrochen)"
     [ -s "$T/t.jpg" ] && echo "BILD OK"
   done
   rm -f "$T/t.jpg"
