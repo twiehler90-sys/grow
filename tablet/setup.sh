@@ -64,15 +64,35 @@ else
 fi
 echo
 echo "5/5 Automatik einschalten …"
-( crontab -l 2>/dev/null | grep -v grow-cam.sh; echo "*/15 * * * * $HOME/grow/grow-cam.sh snap >> $HOME/grow/log.txt 2>&1"; echo "30 12 * * 0 $HOME/grow/grow-cam.sh vid >> $HOME/grow/log.txt 2>&1"; echo "5 4 * * * $HOME/grow/grow-cam.sh update >> $HOME/grow/log.txt 2>&1" ) | crontab -
-cat > "$HOME/.termux/boot/grow.sh" <<'EOT'
-#!/data/data/com.termux/files/usr/bin/bash
+P=/data/data/com.termux/files/usr
+# PATH fest eintragen: cron startet sonst mit einem Minimal-PATH und findet ffmpeg, curl und jq nicht
+# "|| true": grep meldet bei leerer Liste einen Fehler, und set -e hätte den Zeitplan sonst leer gespeichert
+( { crontab -l 2>/dev/null | grep -v 'grow-cam.sh' | grep -v '^PATH=' | grep -v '^SHELL='; } || true
+  echo "SHELL=$P/bin/bash"
+  echo "PATH=$P/bin"
+  echo "*/15 * * * * $HOME/grow/grow-cam.sh snap >> $HOME/grow/log.txt 2>&1"
+  echo "30 12 * * 0 $HOME/grow/grow-cam.sh vid >> $HOME/grow/log.txt 2>&1"
+  echo "5 4 * * * $HOME/grow/grow-cam.sh update >> $HOME/grow/log.txt 2>&1" ) | crontab -
+# Nach Neustart des Tablets: Wach-Sperre, Dienste und crond wieder starten (braucht die App Termux:Boot)
+cat > "$HOME/.termux/boot/grow.sh" <<EOT
+#!$P/bin/bash
 termux-wake-lock
-crond
+[ -f $P/etc/profile.d/start-services.sh ] && . $P/etc/profile.d/start-services.sh
+sleep 5
+pgrep -x crond >/dev/null || crond
 EOT
 chmod 700 "$HOME/.termux/boot/grow.sh"
 termux-wake-lock 2>/dev/null || true
-pgrep crond >/dev/null || crond
+# crond als überwachten Dienst laufen lassen: stürzt er ab, startet termux-services ihn neu
+if [ -f "$P/etc/profile.d/start-services.sh" ] && [ -d "$P/var/service/crond" ]; then
+  . "$P/etc/profile.d/start-services.sh" >/dev/null 2>&1 || true
+  sleep 2
+  pkill -x crond 2>/dev/null || true
+  sv-enable crond >/dev/null 2>&1 || true
+  sleep 3
+fi
+pgrep -x crond >/dev/null || crond
+if pgrep -x crond >/dev/null; then echo "Automatik läuft."; else echo "Automatik ließ sich nicht starten. Termux ganz schließen, neu öffnen und Setup noch einmal starten."; fi
 echo
 if [ -n "$CAM" ]; then
   echo "Fertig. Alle 15 Minuten kommt ein Bild, sonntags um 12:30 ein Zeitraffer."
@@ -81,4 +101,9 @@ else
   echo "sobald die Kamera ein Bild liefert, kommen die Bilder in der App an – ohne neues Setup."
   echo "Was zuletzt passiert ist: tail -3 ~/grow/log.txt"
 fi
-echo "Wichtig: Termux:Boot einmal öffnen, damit es nach einem Neustart wieder läuft."
+echo
+echo "WICHTIG, damit Android Termux nicht abschaltet:"
+echo " 1. Android-Einstellungen > Apps > Termux > Akku: 'Nicht eingeschränkt' wählen."
+echo " 2. Dasselbe für die App Termux:Boot. Termux:Boot einmal öffnen."
+echo " 3. Termux nicht wegwischen. Die Termux-Mitteilung muss 'wake lock held' zeigen."
+echo "Später prüfen, ob alles läuft: bash ~/grow/grow-cam.sh status"

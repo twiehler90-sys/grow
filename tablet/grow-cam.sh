@@ -86,4 +86,11 @@ update() {
   return 0
 }
 
-case "$1" in snap) snap ;; vid) vid ;; update) update ;; test) test ;; *) echo "Aufruf: grow-cam.sh snap|vid|update|test" ;; esac
+status() {
+  if pgrep -x crond >/dev/null; then echo "Automatik: läuft"; else echo "Automatik: AUS. Setup neu starten (Enter drücken, um die alten Daten zu nehmen)."; fi
+  if crontab -l 2>/dev/null | grep -q 'grow-cam.sh snap'; then echo "Zeitplan: alle 15 Minuten"; else echo "Zeitplan: FEHLT. Setup neu starten."; fi
+  echo "Letzte Einträge:"
+  tail -5 "$HOME/grow/log.txt" 2>/dev/null || echo "(noch keine)"
+}
+
+case "$1" in snap) snap ;; vid) vid ;; update) update ;; test) test ;; status) status ;; *) echo "Aufruf: grow-cam.sh snap|vid|update|test|status" ;; esac
