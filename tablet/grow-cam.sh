@@ -52,7 +52,7 @@ vid() {
     [ "$m" -lt 15 ] || continue
     [ -n "$(find "$f" -mtime -7)" ] || continue
     read -r y s < "$f.txt" 2>/dev/null || continue
-    awk -v y="$y" -v s="$s" 'BEGIN{exit !(y>=40 && s>=8)}' || continue
+    awk -v y="$y" -v s="$s" 'BEGIN{exit !(y>=40 && s>=3)}' || continue
     echo "file '$f'"; echo "duration 0.1"
   done > "$T/list"
   n=$(grep -c '^file' "$T/list" || true)
