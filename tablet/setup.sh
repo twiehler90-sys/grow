@@ -26,7 +26,7 @@ echo
 echo "3/5 Mit deiner Grow-App verbinden"
 echo "Am Handy die Verbinden-Seite öffnen und auf 'Tablet-Code anzeigen' tippen."
 read -r -p "Tablet-Code (6 Ziffern): " CODE
-KEY=$(curl -sL -X POST -H 'Content-Type: text/plain;charset=utf-8' --data "{\"fn\":\"code\",\"code\":\"$CODE\"}" "$API" | jq -r 'if .ok then .r else empty end')
+KEY=$(curl -sL -H 'Content-Type: text/plain;charset=utf-8' --data "{\"fn\":\"code\",\"code\":\"$CODE\"}" "$API" | jq -r 'if .ok then .r else empty end' 2>/dev/null)
 if [ -z "$KEY" ]; then echo "Code ungültig oder abgelaufen. Bitte neu starten."; exit 1; fi
 umask 077
 cat > "$HOME/grow/.env" <<EOT

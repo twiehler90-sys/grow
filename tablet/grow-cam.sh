@@ -2,7 +2,7 @@
 # Grow-Tablet: Standbild (snap), Wochen-Zeitraffer (vid), Selbst-Update (update)
 . "$HOME/grow/.env"
 D="$HOME/grow/img"; T="$HOME/grow/tmp"; mkdir -p "$D" "$T"
-post() { curl -sSL --max-time 120 -X POST -H 'Content-Type: text/plain;charset=utf-8' --data-binary @"$1" "$API"; }
+post() { curl -sSL --max-time 120 -H 'Content-Type: text/plain;charset=utf-8' --data-binary @"$1" "$API"; }
 
 snap() {
   f="$D/$(date +%Y%m%d-%H%M).jpg"
