@@ -36,7 +36,7 @@ RTSP='$RTSP'
 EOT
 echo
 echo "4/5 Programm laden und testen …"
-curl -fsSL "$BASE/grow-cam.sh" -o "$HOME/grow/grow-cam.sh"
+curl -fsSL "$BASE/grow-cam.sh?v=$(date +%s)" -o "$HOME/grow/grow-cam.sh"
 chmod 700 "$HOME/grow/grow-cam.sh"
 if "$HOME/grow/grow-cam.sh" snap; then echo "Testbild ist in der App angekommen."; else echo "Testbild ging nicht. IP, Benutzer und Passwort prüfen, dann neu starten."; exit 1; fi
 echo
