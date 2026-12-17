@@ -6,7 +6,15 @@ post() { curl -sSL --max-time 120 -H 'Content-Type: text/plain;charset=utf-8' --
 
 snap() {
   f="$D/$(date +%Y%m%d-%H%M).jpg"
-  timeout 60 ffmpeg -loglevel error -rtsp_transport tcp -i "$RTSP" -frames:v 1 -vf scale=1280:-2 -q:v 5 -y "$f" || { echo "$(date) Kamera nicht erreichbar"; return 1; }
+  if ! timeout 40 ffmpeg -loglevel error -rtsp_transport tcp -i "$RTSP" -frames:v 1 -vf scale=1280:-2 -q:v 5 -y "$f" 2>"$T/err"; then
+    h=${RTSP#*@}; h=${h%%:*}
+    if grep -qi '401\|unauthor' "$T/err"; then why="Benutzer oder Passwort vom Kamerakonto falsch"
+    elif ! timeout 6 bash -c "exec 3<>/dev/tcp/$h/554" 2>/dev/null; then why="Kamera-Port 554 zu: in der Tapo-App 'Kompatibilität mit Drittanbietern' einschalten bzw. IP $h prüfen"
+    elif grep -qi '404\|not found' "$T/err"; then why="Stream nicht gefunden"
+    else why="keine Antwort ($(sed 's#rtsp://[^ ]*#rtsp://…#g' "$T/err" | tail -1 | head -c 120))"; fi
+    rm -f "$T/err" "$f"; echo "$(date) Kamera nicht erreichbar: $why"; return 1
+  fi
+  rm -f "$T/err"
   st=$(ffmpeg -loglevel error -i "$f" -vf signalstats,metadata=print:file=- -f null - 2>/dev/null)
   y=$(printf '%s\n' "$st" | sed -n 's/.*signalstats.YAVG=\([0-9.]*\).*/\1/p' | head -1); y=${y:-null}
   s=$(printf '%s\n' "$st" | sed -n 's/.*signalstats.SATAVG=\([0-9.]*\).*/\1/p' | head -1); s=${s:-null}
