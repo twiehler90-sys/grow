@@ -32,7 +32,7 @@ header.hero{background:#191e24!important}
 .seg button.on,.subtabs button.on{background:#fff!important;color:#b84a08!important;box-shadow:none!important}
 
 /* Grüne Einzelstellen auf Orange. Grün bleibt nur, wo es „im Ziel“ bedeutet (Ampel, Zielzonen in Grafiken). */
-.hero::before{color:#f28a35!important}
+.hero::before{color:#f28a35!important;letter-spacing:.06em!important;line-height:1.4!important;padding-right:96px} /* Platz für „Neu laden“ */
 .hero .leaf{color:#f28a35!important;opacity:.13!important}
 .hero .today{background:#222b3b!important;border-color:#343d4e!important}
 .hero .today.ok b,.hero .lnk{color:#ffa766!important}
