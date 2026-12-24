@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b1a10">
+<meta name="theme-color" content="#273246">
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Grow</title>
 <style>
-html,body{margin:0;min-height:100%;background:#090f0b;color:#e3ede6;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html,body{margin:0;min-height:100%;background:#273246;color:#f1f3f5;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .box{max-width:420px;margin:0 auto;padding:22vh 24px 24px;text-align:center}
 .box img{width:72px;height:72px;border-radius:18px}
-.box p{color:#8fa596}
-.box a,.box button{display:inline-block;margin-top:12px;padding:12px 18px;border-radius:12px;border:0;background:#5fd38a;color:#04150b;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
-.box input{width:8em;padding:12px;border-radius:12px;border:1px solid #213229;background:#04150b;color:#e3ede6;font:inherit;font-size:22px;text-align:center;letter-spacing:.15em}
+.box p{color:#b3bac5}
+.box a,.box button{display:inline-block;margin-top:12px;padding:12px 18px;border-radius:12px;border:0;background:#f28a35;color:#1a0d02;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+.box input{width:8em;padding:12px;border-radius:12px;border:1px solid #4a5465;background:#191e24;color:#f1f3f5;font:inherit;font-size:22px;text-align:center;letter-spacing:.15em}
 .box button:disabled{opacity:.5}
-.spin{width:26px;height:26px;margin:18px auto 0;border:3px solid #213229;border-top-color:#5fd38a;border-radius:50%;animation:s 1s linear infinite}
+.spin{width:26px;height:26px;margin:18px auto 0;border:3px solid #39424f;border-top-color:#f28a35;border-radius:50%;animation:s 1s linear infinite}
 @keyframes s{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 </style>
@@ -104,9 +104,11 @@ html,body{margin:0;min-height:100%;background:#090f0b;color:#e3ede6;font:16px/1.
   } + ')(' + JSON.stringify(API) + ',' + JSON.stringify(KEY) + ');';
 
   function boot(html) {
-    var head = '<script>' + SHIM + '<\/script><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">';
+    // Look aus look.css: immer dunkel, wird nach den Stilen der App geladen
+    var head = '<script>document.documentElement.setAttribute("data-theme","dark");' + SHIM + '<\/script><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">';
     html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, function (h) { return h + head; }) : head + html;
-    html = html.replace(/<meta name="theme-color" content="[^"]*">/i, '<meta name="theme-color" content="#0b1a10">');
+    html = html.replace(/<meta name="theme-color" content="[^"]*">/i, '<meta name="theme-color" content="#273246">');
+    html += '<link rel="stylesheet" href="look.css">';
     document.open(); document.write(html); document.close();
   }
 
