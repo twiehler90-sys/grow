@@ -15,6 +15,8 @@ html,body{margin:0;min-height:100%;background:#090f0b;color:#e3ede6;font:16px/1.
 .box img{width:72px;height:72px;border-radius:18px}
 .box p{color:#8fa596}
 .box a,.box button{display:inline-block;margin-top:12px;padding:12px 18px;border-radius:12px;border:0;background:#5fd38a;color:#04150b;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+.box input{width:8em;padding:12px;border-radius:12px;border:1px solid #213229;background:#04150b;color:#e3ede6;font:inherit;font-size:22px;text-align:center;letter-spacing:.15em}
+.box button:disabled{opacity:.5}
 .spin{width:26px;height:26px;margin:18px auto 0;border:3px solid #213229;border-top-color:#5fd38a;border-radius:50%;animation:s 1s linear infinite}
 @keyframes s{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
@@ -45,13 +47,36 @@ html,body{margin:0;min-height:100%;background:#090f0b;color:#e3ede6;font:16px/1.
     $('msg').textContent = t;
     if (link) { var a = document.createElement('a'); a.href = link; a.textContent = label; $('box').appendChild(a); }
   }
-  if (!KEY) { msg('Diese App ist noch nicht verbunden. Einmal mit deinem Google-Konto verbinden:', PAIR, 'Jetzt verbinden'); return; }
-
   function post(body, ms) {
     var ctl = window.AbortController ? new AbortController() : null, t = ctl && setTimeout(function () { ctl.abort(); }, ms || 90000);
     return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined, credentials: 'omit', redirect: 'follow' })
       .then(function (r) { if (t) clearTimeout(t); return r.json(); });
   }
+
+  // Eingebettet (z. B. in Home Assistant) zeigt Google keine Anmeldeseite.
+  // Dann mit dem 6-stelligen Tablet-Code von der Verbinden-Seite verbinden.
+  var FRAMED = window.self !== window.top;
+  function pair(t, label) {
+    msg(t, PAIR, label);
+    if (!FRAMED) return;
+    $('box').lastElementChild.target = '_blank';
+    $('box').lastElementChild.rel = 'noopener';
+    var f = document.createElement('form');
+    f.innerHTML = '<p>Dort auf „Tablet-Code anzeigen“ tippen und den Code hier eingeben:</p><input id="code" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="123456" aria-label="Tablet-Code"><br><button>Verbinden</button><p id="cmsg" role="status"></p>';
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var c = $('code').value.replace(/\D/g, ''), b = f.querySelector('button');
+      if (c.length !== 6) { $('cmsg').textContent = 'Der Code hat 6 Ziffern.'; return; }
+      b.disabled = true; $('cmsg').textContent = 'Verbinde …';
+      post({ fn: 'code', code: c }, 30000).then(function (j) {
+        if (!(j && j.ok && /^[A-Za-z0-9]{32,128}$/.test(j.r))) { b.disabled = false; $('cmsg').textContent = 'Code ungültig oder abgelaufen.'; return; }
+        ls(KK, j.r);
+        if (ls(KK) === j.r) location.reload(); else { b.disabled = false; $('cmsg').textContent = 'Der Browser erlaubt hier kein Speichern.'; }
+      }).catch(function () { b.disabled = false; $('cmsg').textContent = 'Keine Verbindung. Bitte noch einmal versuchen.'; });
+    });
+    $('box').appendChild(f);
+  }
+  if (!KEY) { pair('Diese App ist noch nicht verbunden. Einmal mit deinem Google-Konto verbinden:', 'Jetzt verbinden'); return; }
 
   // Ersatz für google.script.run: dieselben Aufrufe gehen per Schlüssel an das Apps Script
   var SHIM = '(' + function (API, KEY) {
@@ -87,7 +112,7 @@ html,body{margin:0;min-height:100%;background:#090f0b;color:#e3ede6;font:16px/1.
 
   post({ k: KEY, fn: 'app' }, 15000).then(function (j) {
     if (j && j.ok && typeof j.r === 'string') { ls(HK, j.r); boot(j.r); return; }
-    if (j && j.auth === false) { ls(KK, null); msg('Der Schlüssel passt nicht mehr. Bitte neu verbinden:', PAIR, 'Neu verbinden'); return; }
+    if (j && j.auth === false) { ls(KK, null); pair('Der Schlüssel passt nicht mehr. Bitte neu verbinden:', 'Neu verbinden'); return; }
     throw new Error((j && j.e) || 'Fehler');
   }).catch(function (e) {
     var h = ls(HK);
