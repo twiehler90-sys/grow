@@ -1,0 +1,49 @@
+/* Look „Grow Genius“ (dunkelblau, schwarz, orange) wie die Zentrale in Home Assistant.
+   Wird vom Rahmen nach der App geladen und überschreibt nur Farben, Schrift und Formen.
+   Zurück zum grünen Look: die Zeile mit look.css in index.html entfernen. */
+@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap");
+
+:root:root:root{
+  color-scheme:dark;
+  --bg:#273246;--card:#191e24;--in:#262c33;--tr:#262c33;
+  --tx:#f1f3f5;--mu:#b3bac5;--bd:#39424f;
+  --ac:#f28a35;--acx:#1a0d02;
+  --wa:#f5cb5c;--wab:#3b321a;
+  --ok:#17352a;--okt:#7fdca4;--bad:#ff8579;--badb:#42211f;
+  --h1:#191e24;--h2:#191e24;--sh:none;
+  --mo:Outfit,system-ui,Roboto,sans-serif;--sa:Outfit,system-ui,Roboto,sans-serif;
+  --gl-blur:0px;--gl-bg-card:#191e24;--gl-bg-in:#262c33;--gl-bg-tr:#222b3b;
+  --gl-bd:#343d4e;--gl-hi:transparent;--gl-sh:none;
+}
+html,body{background:#273246}
+body{font-variant-numeric:tabular-nums}
+body::before,body::after{display:none!important}
+.card,header.hero,.tabs,.subtabs{border-radius:10px!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.card{border-color:#2d3646!important}
+.gl-card:not(.folded){border-color:#3d4860!important}
+header.hero{background:#191e24!important}
+
+/* Reiter wie am Controller: aktiv = weiß mit orangem Balken */
+.tabs{background:#222b3b!important}
+.tabs button{background:#343d4e!important;color:#d5dae1!important;border-radius:8px!important}
+.tabs button.on{background:#f4f4f4!important;color:#b84a08!important;box-shadow:inset 0 -4px 0 #ff6a1f!important}
+
+/* Umschalter wie 24H / Woche / Monat */
+.seg button.on,.subtabs button.on{background:#fff!important;color:#b84a08!important;box-shadow:none!important}
+
+/* Grüne Einzelstellen auf Orange. Grün bleibt nur, wo es „im Ziel“ bedeutet (Ampel, Zielzonen in Grafiken). */
+.hero::before{color:#f28a35!important;letter-spacing:.06em!important;line-height:1.4!important;padding-right:96px} /* Platz für „Neu laden“ */
+.hero .leaf{color:#f28a35!important;opacity:.13!important}
+.hero .today{background:#222b3b!important;border-color:#343d4e!important}
+.hero .today.ok b,.hero .lnk{color:#ffa766!important}
+.hero :focus-visible{outline-color:#fff!important}
+a.rl,.rl{background:#c4620f!important;border-color:#c4620f!important;color:#fff!important}
+.rl:hover,.rl:focus-visible{background:#a9520a!important}
+.kl-score{background:#222b3b!important}
+.esp-batch-box,.kb-num,.solv-psi,.ch-inboxbar{background:#222b3b!important;border-color:#343d4e!important}
+.ch-msg.u,#btlcard .chi-tile.sel{background:#3d2b1c!important;border-color:#8a5426!important}
+.gl-hdr-ico{box-shadow:none!important}
+.gl-chev,.gl-pill:hover{background:#262c33!important}
+.vpd2d-live:not(.man){background:#3d2b1c!important}
+.vpd2d-svgw{background:#14181d!important}
+input[type=checkbox],input[type=radio],input[type=range]{accent-color:#f28a35}
